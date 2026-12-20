@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useStore } from '../store/useStore';
 import { apiService } from '../api/client';
-import { NetworkRequest, Network } from '../api/types';
+import { NetworkRequest, Network, NetworkMember } from '../api/types';
 import { getErrorMessage } from '../utils/errors';
 
 // Tailored HSL colour swatches for the colour picker
@@ -17,7 +17,20 @@ const PRESET_COLORS = [
 ];
 
 const Networks: React.FC = () => {
-  const { networks, fetchNetworks, loading, errors } = useStore();
+  const {
+    networks,
+    networkMembers,
+    hardware,
+    vms,
+    apps,
+    fetchNetworks,
+    fetchNetworkMembers,
+    fetchHardware,
+    fetchVMs,
+    fetchApps,
+    loading,
+    errors,
+  } = useStore();
   const [searchTerm, setSearchTerm] = useState('');
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -33,7 +46,22 @@ const Networks: React.FC = () => {
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => { fetchNetworks(); }, [fetchNetworks]);
+  // Members modal state
+  const [managingNetwork, setManagingNetwork] = useState<Network | null>(null);
+  const [newMemberType, setNewMemberType] = useState<'Hardware' | 'VM' | 'App'>('Hardware');
+  const [newMemberId, setNewMemberId] = useState<string>('');
+  const [newMemberIp, setNewMemberIp] = useState<string>('');
+  const [editingIpById, setEditingIpById] = useState<Record<number, string>>({});
+  const [memberError, setMemberError] = useState<string | null>(null);
+  const [memberBusy, setMemberBusy] = useState(false);
+
+  useEffect(() => {
+    fetchNetworks();
+    fetchNetworkMembers();
+    fetchHardware();
+    fetchVMs();
+    fetchApps();
+  }, [fetchNetworks, fetchNetworkMembers, fetchHardware, fetchVMs, fetchApps]);
 
   const openAddModal = () => {
     setEditingNetwork(null);
@@ -83,8 +111,105 @@ const Networks: React.FC = () => {
 
   const handleDelete = async (id: number, name: string) => {
     if (window.confirm(`Delete network "${name}"? This will also remove all member associations.`)) {
-      try { await apiService.deleteNetwork(id); await fetchNetworks(); }
+      try {
+        await apiService.deleteNetwork(id);
+        await Promise.all([fetchNetworks(), fetchNetworkMembers()]);
+      }
       catch (err: unknown) { alert(getErrorMessage(err, 'Failed to delete.')); }
+    }
+  };
+
+  const openMembersModal = (n: Network) => {
+    setManagingNetwork(n);
+    setNewMemberType('Hardware');
+    setNewMemberId('');
+    setNewMemberIp('');
+    setMemberError(null);
+    const initialIps: Record<number, string> = {};
+    networkMembers
+      .filter(m => m.networkId === n.id)
+      .forEach(m => { initialIps[m.id] = m.ipOnNetwork ?? ''; });
+    setEditingIpById(initialIps);
+  };
+
+  const closeMembersModal = () => {
+    setManagingNetwork(null);
+    setMemberError(null);
+  };
+
+  const resolveMemberName = (memberType: string, memberId: number): string => {
+    const t = memberType.toLowerCase();
+    if (t === 'hardware') return hardware.find(h => h.id === memberId)?.name ?? `Hardware #${memberId}`;
+    if (t === 'vm') return vms.find(v => v.id === memberId)?.name ?? `VM #${memberId}`;
+    if (t === 'app') return apps.find(a => a.id === memberId)?.name ?? `App #${memberId}`;
+    return `${memberType} #${memberId}`;
+  };
+
+  const getCandidateEntities = (networkId: number, memberType: 'Hardware' | 'VM' | 'App') => {
+    const existingIds = new Set(
+      networkMembers
+        .filter(m => m.networkId === networkId && m.memberType.toLowerCase() === memberType.toLowerCase())
+        .map(m => m.memberId)
+    );
+    if (memberType === 'Hardware') return hardware.filter(h => !existingIds.has(h.id));
+    if (memberType === 'VM') return vms.filter(v => !existingIds.has(v.id));
+    return apps.filter(a => !existingIds.has(a.id));
+  };
+
+  const handleAddMember = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!managingNetwork) return;
+    const targetId = parseInt(newMemberId, 10);
+    if (!targetId) { setMemberError('Select a host, VM, or app to add.'); return; }
+    setMemberBusy(true);
+    setMemberError(null);
+    try {
+      const trimmedIp = newMemberIp.trim();
+      await apiService.createNetworkMember({
+        networkId: managingNetwork.id,
+        memberType: newMemberType,
+        memberId: targetId,
+        ipOnNetwork: trimmedIp === '' ? null : trimmedIp,
+      });
+      await fetchNetworkMembers();
+      setNewMemberId('');
+      setNewMemberIp('');
+    } catch (err: unknown) {
+      setMemberError(getErrorMessage(err, 'Failed to add member.'));
+    } finally {
+      setMemberBusy(false);
+    }
+  };
+
+  const handleSaveMemberIp = async (member: NetworkMember) => {
+    setMemberBusy(true);
+    setMemberError(null);
+    try {
+      const trimmedIp = (editingIpById[member.id] ?? '').trim();
+      await apiService.updateNetworkMember(member.id, {
+        networkId: member.networkId,
+        memberType: member.memberType,
+        memberId: member.memberId,
+        ipOnNetwork: trimmedIp === '' ? null : trimmedIp,
+      });
+      await fetchNetworkMembers();
+    } catch (err: unknown) {
+      setMemberError(getErrorMessage(err, 'Failed to update member IP.'));
+    } finally {
+      setMemberBusy(false);
+    }
+  };
+
+  const handleRemoveMember = async (id: number) => {
+    setMemberBusy(true);
+    setMemberError(null);
+    try {
+      await apiService.deleteNetworkMember(id);
+      await fetchNetworkMembers();
+    } catch (err: unknown) {
+      setMemberError(getErrorMessage(err, 'Failed to remove member.'));
+    } finally {
+      setMemberBusy(false);
     }
   };
 
@@ -172,6 +297,7 @@ const Networks: React.FC = () => {
                 <th>VLAN ID</th>
                 <th>Subnet</th>
                 <th>Gateway</th>
+                <th>Members</th>
                 <th>Colour Tag</th>
                 <th style={{ textAlign: 'right' }}>Actions</th>
               </tr>
@@ -191,6 +317,22 @@ const Networks: React.FC = () => {
                   <td style={{ fontFamily: 'var(--font-mono)' }}>{n.subnet || '—'}</td>
                   <td style={{ fontFamily: 'var(--font-mono)' }}>{n.gateway || '—'}</td>
                   <td>
+                    {(() => {
+                      const count = networkMembers.filter(m => m.networkId === n.id).length;
+                      return (
+                        <button
+                          type="button"
+                          className="badge badge-info"
+                          style={{ cursor: 'pointer', border: 'none' }}
+                          onClick={() => openMembersModal(n)}
+                          title="Manage network members"
+                        >
+                          {count} {count === 1 ? 'member' : 'members'}
+                        </button>
+                      );
+                    })()}
+                  </td>
+                  <td>
                     {n.color
                       ? (
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -201,6 +343,7 @@ const Networks: React.FC = () => {
                   </td>
                   <td style={{ textAlign: 'right' }}>
                     <div style={{ display: 'inline-flex', gap: '0.5rem' }}>
+                      <button className="btn btn-secondary btn-xs" onClick={() => openMembersModal(n)}>Members</button>
                       <button className="btn btn-secondary btn-xs" onClick={() => openEditModal(n)}>Edit</button>
                       <button className="btn btn-danger btn-xs" onClick={() => handleDelete(n.id, n.name)}>Delete</button>
                     </div>
@@ -294,6 +437,145 @@ const Networks: React.FC = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {managingNetwork && (
+        <div className="modal-overlay">
+          <div className="modal-content" style={{ maxWidth: '640px' }}>
+            <div className="modal-header">
+              <div>
+                <h2 className="modal-title">Members — {managingNetwork.name}</h2>
+                <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '0.2rem', fontFamily: 'var(--font-mono)' }}>
+                  {managingNetwork.subnet || 'No subnet'}
+                  {managingNetwork.vlanId != null ? ` · VLAN ${managingNetwork.vlanId}` : ''}
+                </p>
+              </div>
+              <button className="modal-close" onClick={closeMembersModal}>&times;</button>
+            </div>
+            <div className="modal-body">
+              {memberError && (
+                <div style={{ backgroundColor: 'rgba(239,68,68,0.1)', border: '1px solid var(--accent-danger)', padding: '0.75rem', borderRadius: 'var(--radius-sm)', marginBottom: '1rem', color: 'var(--accent-danger)', fontSize: '0.9rem' }}>
+                  {memberError}
+                </div>
+              )}
+
+              <form onSubmit={handleAddMember} style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1.25rem' }}>
+                <select
+                  className="form-control"
+                  aria-label="Member type"
+                  value={newMemberType}
+                  onChange={e => {
+                    setNewMemberType(e.target.value as 'Hardware' | 'VM' | 'App');
+                    setNewMemberId('');
+                  }}
+                  disabled={memberBusy}
+                  style={{ width: '125px' }}
+                >
+                  <option value="Hardware">Hardware</option>
+                  <option value="VM">VM</option>
+                  <option value="App">App</option>
+                </select>
+                <select
+                  className="form-control"
+                  aria-label="Target entity"
+                  value={newMemberId}
+                  onChange={e => setNewMemberId(e.target.value)}
+                  disabled={memberBusy}
+                  style={{ flex: 1, minWidth: '170px' }}
+                >
+                  <option value="">— Select {newMemberType} —</option>
+                  {getCandidateEntities(managingNetwork.id, newMemberType).map(item => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  className="form-control"
+                  aria-label="IP on network"
+                  placeholder="IP (e.g. 10.0.10.10)"
+                  value={newMemberIp}
+                  onChange={e => setNewMemberIp(e.target.value)}
+                  disabled={memberBusy}
+                  style={{ width: '160px', fontFamily: 'var(--font-mono)' }}
+                />
+                <button type="submit" className="btn btn-primary" disabled={memberBusy || !newMemberId}>
+                  Add
+                </button>
+              </form>
+
+              {(() => {
+                const membersForNetwork = networkMembers.filter(m => m.networkId === managingNetwork.id);
+                if (membersForNetwork.length === 0) {
+                  return (
+                    <p style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '1.5rem 0' }}>
+                      No members attached to this network yet.
+                    </p>
+                  );
+                }
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                    {membersForNetwork.map(m => {
+                      const currentDraft = editingIpById[m.id] ?? m.ipOnNetwork ?? '';
+                      const isDirty = currentDraft.trim() !== (m.ipOnNetwork ?? '');
+                      return (
+                        <div
+                          key={m.id}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '0.6rem',
+                            padding: '0.55rem 0.75rem',
+                            borderRadius: 'var(--radius-sm)',
+                            border: '1px solid var(--border-color)',
+                            backgroundColor: 'rgba(255,255,255,0.02)',
+                          }}
+                        >
+                          <span className="badge badge-info">{m.memberType}</span>
+                          <span style={{ fontWeight: 600, flex: 1 }}>
+                            {resolveMemberName(m.memberType, m.memberId)}
+                          </span>
+                          <input
+                            type="text"
+                            className="form-control"
+                            aria-label={`IP for ${resolveMemberName(m.memberType, m.memberId)}`}
+                            placeholder="No IP"
+                            value={currentDraft}
+                            onChange={e => setEditingIpById(prev => ({ ...prev, [m.id]: e.target.value }))}
+                            disabled={memberBusy}
+                            style={{ width: '150px', fontFamily: 'var(--font-mono)', fontSize: '0.85rem' }}
+                          />
+                          {isDirty && (
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-xs"
+                              onClick={() => handleSaveMemberIp(m)}
+                              disabled={memberBusy}
+                            >
+                              Save
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="btn btn-danger btn-xs"
+                            onClick={() => handleRemoveMember(m.id)}
+                            disabled={memberBusy}
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+            </div>
+            <div className="modal-footer">
+              <button type="button" className="btn btn-secondary" onClick={closeMembersModal}>Close</button>
+            </div>
           </div>
         </div>
       )}
