@@ -5,7 +5,9 @@ const Sidebar: React.FC = () => {
   return (
     <aside className="app-sidebar">
       <div className="sidebar-brand">
-        <div className="brand-logo">I</div>
+        <div className="brand-logo">
+          <img src="/rwd-globe.png" alt="RealWorldDevelopers" className="brand-logo-img" />
+        </div>
         <span className="brand-name">InfraDraw</span>
       </div>
 
