@@ -11,6 +11,7 @@ describe('Sidebar Component', () => {
     );
 
     expect(screen.getByText('InfraDraw')).toBeInTheDocument();
+    expect(screen.getByAltText('RealWorldDevelopers')).toHaveAttribute('src', '/rwd-globe.png');
   });
 
   it('renders primary navigation links', () => {
