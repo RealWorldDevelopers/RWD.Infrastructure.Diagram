@@ -3,6 +3,7 @@ import { useStore } from '../store/useStore';
 import { apiService } from '../api/client';
 import { NetworkRequest, Network, NetworkMember } from '../api/types';
 import { getErrorMessage } from '../utils/errors';
+import { SubnetIpModal } from '../components/SubnetIpModal';
 
 // Tailored HSL colour swatches for the colour picker
 const PRESET_COLORS = [
@@ -54,6 +55,9 @@ const Networks: React.FC = () => {
   const [editingIpById, setEditingIpById] = useState<Record<number, string>>({});
   const [memberError, setMemberError] = useState<string | null>(null);
   const [memberBusy, setMemberBusy] = useState(false);
+
+  // Subnet IP list modal state
+  const [ipModalNetwork, setIpModalNetwork] = useState<Network | null>(null);
 
   useEffect(() => {
     fetchNetworks();
@@ -343,6 +347,7 @@ const Networks: React.FC = () => {
                   </td>
                   <td style={{ textAlign: 'right' }}>
                     <div style={{ display: 'inline-flex', gap: '0.5rem' }}>
+                      <button className="btn btn-secondary btn-xs" onClick={() => setIpModalNetwork(n)}>IPs</button>
                       <button className="btn btn-secondary btn-xs" onClick={() => openMembersModal(n)}>Members</button>
                       <button className="btn btn-secondary btn-xs" onClick={() => openEditModal(n)}>Edit</button>
                       <button className="btn btn-danger btn-xs" onClick={() => handleDelete(n.id, n.name)}>Delete</button>
@@ -578,6 +583,18 @@ const Networks: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {ipModalNetwork && (
+        <SubnetIpModal
+          network={ipModalNetwork}
+          networkMembers={networkMembers}
+          hardware={hardware}
+          vms={vms}
+          apps={apps}
+          onClose={() => setIpModalNetwork(null)}
+          onAssigned={fetchNetworkMembers}
+        />
       )}
     </div>
   );
