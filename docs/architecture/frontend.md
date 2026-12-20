@@ -19,7 +19,8 @@ The frontend is a **React 18 + TypeScript + Vite** single-page application in `s
 ## Directory Layout (`src/Frontend/src/`)
 
 - `api/`: Typed API client and DTO interfaces (`types.ts`).
-- `components/`: Shared UI shell and navigation (`Layout.tsx`, `Sidebar.tsx`).
+- `components/`: Shared UI shell and navigation (`Layout.tsx`, `Sidebar.tsx`), network linking (`EntityNetworkLinks.tsx`), and subnet IPAM (`SubnetIpModal.tsx`).
 - `pages/`: Route views (`Dashboard`, `Hardware`, `VirtualMachines`, `Applications`, `Storage`, `NetworkShares`, `Networks`, `Map`, `Documents`, `Settings`, `Help`).
 - `store/`: Zustand store (`useStore.ts`).
-- `test/`: Vitest setup and unit/component tests (`useStore.test.ts`, `Sidebar.test.tsx`).
+- `utils/`: Self-contained IPv4 CIDR calculations (`cidr.ts`) and error formatting (`errors.ts`).
+- `test/`: Vitest setup and unit/component tests (`useStore.test.ts`, `Sidebar.test.tsx`, `NetworkMembers.test.tsx`, `SubnetIpModal.test.tsx`, `cidr.test.ts`).
