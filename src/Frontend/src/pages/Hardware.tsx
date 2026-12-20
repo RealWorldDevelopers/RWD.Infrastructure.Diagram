@@ -3,9 +3,10 @@ import { useStore } from '../store/useStore';
 import { apiService } from '../api/client';
 import { HardwareRequest, Hardware } from '../api/types';
 import { getErrorMessage } from '../utils/errors';
+import { NetworkBadges, EntityNetworkManager } from '../components/EntityNetworkLinks';
 
 const HardwarePage: React.FC = () => {
-  const { hardware, fetchHardware, loading, errors } = useStore();
+  const { hardware, networks, networkMembers, fetchHardware, fetchNetworks, fetchNetworkMembers, loading, errors } = useStore();
   const [searchTerm, setSearchTerm] = useState('');
   
   // Modal states
@@ -33,7 +34,9 @@ const HardwarePage: React.FC = () => {
 
   useEffect(() => {
     fetchHardware();
-  }, [fetchHardware]);
+    fetchNetworks();
+    fetchNetworkMembers();
+  }, [fetchHardware, fetchNetworks, fetchNetworkMembers]);
 
   const openAddModal = () => {
     setEditingHardware(null);
@@ -242,6 +245,12 @@ const HardwarePage: React.FC = () => {
                     <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
                       {h.ipAddress || '—'}
                     </div>
+                    <NetworkBadges
+                      memberType="Hardware"
+                      memberId={h.id}
+                      networks={networks}
+                      networkMembers={networkMembers}
+                    />
                   </td>
                   <td>
                     <div>{h.cpu || 'Unknown CPU'}</div>
@@ -436,6 +445,16 @@ const HardwarePage: React.FC = () => {
                     placeholder="Hardware modifications, support info..."
                   />
                 </div>
+
+                {editingHardware && (
+                  <EntityNetworkManager
+                    memberType="Hardware"
+                    memberId={editingHardware.id}
+                    networks={networks}
+                    networkMembers={networkMembers}
+                    onChanged={fetchNetworkMembers}
+                  />
+                )}
               </div>
               <div className="modal-footer">
                 <button type="button" className="btn btn-secondary" onClick={closeModal} disabled={submitting}>

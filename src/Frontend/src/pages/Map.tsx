@@ -156,7 +156,7 @@ const DetailPanel: React.FC<{ data: NodeData; onClose: () => void }> = ({ data, 
 // Main Map component
 // ─────────────────────────────────────────────────
 const MapPage: React.FC = () => {
-  const { hardware, vms, apps, storage, shares, networks, fetchAll } = useStore();
+  const { hardware, vms, apps, storage, shares, networks, networkMembers, fetchAll } = useStore();
   const cyRef = useRef<Cytoscape.Core | null>(null);
   const [selectedNode, setSelectedNode] = useState<NodeData | null>(null);
   const [savedLayouts, setSavedLayouts] = useState<MapLayout[]>([]);
@@ -244,9 +244,15 @@ const MapPage: React.FC = () => {
 
     // Network nodes + member edges
     networks.forEach(n => makeNode('network', n.id, n.name, { entity: n }));
+    networkMembers.forEach(m => {
+      const normalized = m.memberType.toLowerCase();
+      if (normalized === 'hardware' || normalized === 'vm' || normalized === 'app') {
+        makeEdge(normalized, m.memberId, 'network', m.networkId, 'network', m.ipOnNetwork ?? undefined);
+      }
+    });
 
     return [...nodes, ...edges];
-  }, [hardware, vms, apps, storage, shares, networks, filterTypes, savedLayouts]);
+  }, [hardware, vms, apps, storage, shares, networks, networkMembers, filterTypes, savedLayouts]);
 
   // Save node position to API after drag
   const handleNodeDragEnd = useCallback(async (event: Cytoscape.EventObject) => {

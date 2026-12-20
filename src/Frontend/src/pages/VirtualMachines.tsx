@@ -3,9 +3,10 @@ import { useStore } from '../store/useStore';
 import { apiService } from '../api/client';
 import { VirtualMachineRequest, VirtualMachine } from '../api/types';
 import { getErrorMessage } from '../utils/errors';
+import { NetworkBadges, EntityNetworkManager } from '../components/EntityNetworkLinks';
 
 const VirtualMachines: React.FC = () => {
-  const { vms, hardware, fetchVMs, fetchHardware, loading, errors } = useStore();
+  const { vms, hardware, networks, networkMembers, fetchVMs, fetchHardware, fetchNetworks, fetchNetworkMembers, loading, errors } = useStore();
   const [searchTerm, setSearchTerm] = useState('');
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -27,7 +28,9 @@ const VirtualMachines: React.FC = () => {
   useEffect(() => {
     fetchVMs();
     fetchHardware();
-  }, [fetchVMs, fetchHardware]);
+    fetchNetworks();
+    fetchNetworkMembers();
+  }, [fetchVMs, fetchHardware, fetchNetworks, fetchNetworkMembers]);
 
   const openAddModal = () => {
     setEditingVM(null);
@@ -236,6 +239,12 @@ const VirtualMachines: React.FC = () => {
                   <td>
                     <div style={{ fontFamily: 'var(--font-mono)' }}>{vm.hostname || '—'}</div>
                     <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>{vm.ipAddress || '—'}</div>
+                    <NetworkBadges
+                      memberType="VM"
+                      memberId={vm.id}
+                      networks={networks}
+                      networkMembers={networkMembers}
+                    />
                   </td>
                   <td>
                     <div>{vm.cpuCores != null ? `${vm.cpuCores} vCPU` : '—'}</div>
@@ -325,6 +334,16 @@ const VirtualMachines: React.FC = () => {
                   <label>Notes</label>
                   <textarea name="notes" className="form-control" value={formData.notes ?? ''} onChange={handleInputChange} placeholder="Migration notes, snapshot schedules..." />
                 </div>
+
+                {editingVM && (
+                  <EntityNetworkManager
+                    memberType="VM"
+                    memberId={editingVM.id}
+                    networks={networks}
+                    networkMembers={networkMembers}
+                    onChanged={fetchNetworkMembers}
+                  />
+                )}
               </div>
               <div className="modal-footer">
                 <button type="button" className="btn btn-secondary" onClick={closeModal} disabled={submitting}>Cancel</button>
