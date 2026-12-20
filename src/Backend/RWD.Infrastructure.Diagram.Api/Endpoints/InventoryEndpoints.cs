@@ -78,19 +78,21 @@ public static class InventoryEndpoints
         // GET /api/inventory/export
         group.MapGet("/export", async (AppDbContext db, CancellationToken ct) =>
         {
+            // Use AsNoTracking() so EF Core does not populate bidirectional navigation properties
+            // across tables, preventing object-cycle serialization errors and duplicate child rows on import.
             var export = new DatabaseExport
             {
                 ExportedAt = DateTime.UtcNow,
-                Hardware = await db.Hardwares.ToListAsync(ct),
-                VirtualMachines = await db.VirtualMachines.ToListAsync(ct),
-                Apps = await db.Apps.ToListAsync(ct),
-                StoragePools = await db.StoragePools.ToListAsync(ct),
-                NetworkShares = await db.NetworkShares.ToListAsync(ct),
-                Networks = await db.Networks.ToListAsync(ct),
-                NetworkMembers = await db.NetworkMembers.ToListAsync(ct),
-                Relationships = await db.Relationships.ToListAsync(ct),
-                MapLayouts = await db.MapLayouts.ToListAsync(ct),
-                Documents = await db.Documents.ToListAsync(ct)
+                Hardware = await db.Hardwares.AsNoTracking().ToListAsync(ct),
+                VirtualMachines = await db.VirtualMachines.AsNoTracking().ToListAsync(ct),
+                Apps = await db.Apps.AsNoTracking().ToListAsync(ct),
+                StoragePools = await db.StoragePools.AsNoTracking().ToListAsync(ct),
+                NetworkShares = await db.NetworkShares.AsNoTracking().ToListAsync(ct),
+                Networks = await db.Networks.AsNoTracking().ToListAsync(ct),
+                NetworkMembers = await db.NetworkMembers.AsNoTracking().ToListAsync(ct),
+                Relationships = await db.Relationships.AsNoTracking().ToListAsync(ct),
+                MapLayouts = await db.MapLayouts.AsNoTracking().ToListAsync(ct),
+                Documents = await db.Documents.AsNoTracking().ToListAsync(ct)
             };
 
             return Results.Ok(ApiResponse<DatabaseExport>.Ok(export));
