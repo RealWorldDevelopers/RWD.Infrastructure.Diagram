@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.1.0](https://github.com/RealWorldDevelopers/RWD.Infrastructure.Diagram/compare/v1.0.1...v1.1.0) (2026-12-20)
+
+
+### Features
+
+* **networks:** add subnet IP list showing used, reserved, and available addresses ([#38](https://github.com/RealWorldDevelopers/RWD.Infrastructure.Diagram/issues/38)) ([61e3ebb](https://github.com/RealWorldDevelopers/RWD.Infrastructure.Diagram/commit/61e3ebb656c505a077ca416e52cac14cd2e53a6f))
+* **networks:** add subnet IP list showing used, reserved, and available addresses ([#38](https://github.com/RealWorldDevelopers/RWD.Infrastructure.Diagram/issues/38)) ([f631b5e](https://github.com/RealWorldDevelopers/RWD.Infrastructure.Diagram/commit/f631b5e9963cc433f584bac3d83b95a22692aefb))
+* **networks:** add UI to link networks to hardware, VMs, and apps ([#37](https://github.com/RealWorldDevelopers/RWD.Infrastructure.Diagram/issues/37)) ([5085fec](https://github.com/RealWorldDevelopers/RWD.Infrastructure.Diagram/commit/5085fec95ffbc684baac461e1c9b192c6b51ae2b))
+* **networks:** add UI to link networks to hardware, VMs, and apps ([#37](https://github.com/RealWorldDevelopers/RWD.Infrastructure.Diagram/issues/37)) ([2c9fc7a](https://github.com/RealWorldDevelopers/RWD.Infrastructure.Diagram/commit/2c9fc7ac6135448644a5cd445dfb60605b260598))
+* **ui:** replace generic branding with RealWorldDevelopers graphics ([3a6feac](https://github.com/RealWorldDevelopers/RWD.Infrastructure.Diagram/commit/3a6feaca2ed65fda13234c2e582925adda6281e1))
+* **ui:** replace generic branding with RealWorldDevelopers graphics ([c248570](https://github.com/RealWorldDevelopers/RWD.Infrastructure.Diagram/commit/c24857053540a9cf15f95c14a32b85548f5ea74d))
+
+
+### Bug Fixes
+
+* **backup:** prevent object-cycle serialization errors on inventory export ([#36](https://github.com/RealWorldDevelopers/RWD.Infrastructure.Diagram/issues/36)) ([e3acb4d](https://github.com/RealWorldDevelopers/RWD.Infrastructure.Diagram/commit/e3acb4d3d425d0892affce29bdd650601d96af92))
+* **backup:** prevent object-cycle serialization errors on inventory export ([#36](https://github.com/RealWorldDevelopers/RWD.Infrastructure.Diagram/issues/36)) ([8d72ce1](https://github.com/RealWorldDevelopers/RWD.Infrastructure.Diagram/commit/8d72ce1a404b800d31017e6375db6594b7ffc13c))
+
 ## [1.0.1](https://github.com/RealWorldDevelopers/RWD.Infrastructure.Diagram/compare/v1.0.0...v1.0.1) (2026-12-15)
 
 
