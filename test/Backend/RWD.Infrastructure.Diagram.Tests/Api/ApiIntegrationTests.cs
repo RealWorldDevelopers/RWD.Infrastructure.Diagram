@@ -150,4 +150,55 @@ public class ApiIntegrationTests : IDisposable
         var preserved = Assert.Single(hardwareList.Data);
         Assert.Equal("existing-host", preserved.Name);
     }
+
+    [Fact]
+    public async Task InventoryExportImport_WithRelatedEntities_PreservesAllTablesWithoutCycles()
+    {
+        var hwRes = await _client.PostAsJsonAsync("/api/hardware", new HardwareRequest(
+            "pve-01", "pve01.local", "10.0.10.10", null, null, 64, null, null, null, null, null, null));
+        var hw = (await hwRes.Content.ReadFromJsonAsync<ApiResponse<HardwareResponse>>())!.Data!;
+
+        var vmRes = await _client.PostAsJsonAsync("/api/vms", new VirtualMachineRequest(
+            hw.Id, "docker-vm", "docker.local", "10.0.10.11", "Ubuntu", 4, 16, 100, null));
+        var vm = (await vmRes.Content.ReadFromJsonAsync<ApiResponse<VirtualMachineResponse>>())!.Data!;
+
+        var appRes = await _client.PostAsJsonAsync("/api/apps", new AppRequest(
+            "InfraDraw", "Diagramming", "10.0.10.11", 8080, false, "http://10.0.10.11:8080", null, hw.Id, vm.Id));
+        Assert.Equal(HttpStatusCode.Created, appRes.StatusCode);
+
+        var storageRes = await _client.PostAsJsonAsync("/api/storage", new StorageRequest(
+            "tank", "HDD", "ZFS", 16.0, null, hw.Id, null));
+        var storage = (await storageRes.Content.ReadFromJsonAsync<ApiResponse<StorageResponse>>())!.Data!;
+
+        var shareRes = await _client.PostAsJsonAsync("/api/shares", new NetworkShareRequest(
+            storage.Id, "backups", "SMB", "nas.local", "10.0.10.10", null));
+        Assert.Equal(HttpStatusCode.Created, shareRes.StatusCode);
+
+        var netRes = await _client.PostAsJsonAsync("/api/networks", new NetworkRequest(
+            "LAN", 10, "10.0.10.0/24", "10.0.10.1", "#3b82f6", null));
+        var net = (await netRes.Content.ReadFromJsonAsync<ApiResponse<NetworkResponse>>())!.Data!;
+
+        var memberRes = await _client.PostAsJsonAsync("/api/network-members", new NetworkMemberRequest(
+            net.Id, "Hardware", hw.Id, "10.0.10.10"));
+        Assert.Equal(HttpStatusCode.Created, memberRes.StatusCode);
+
+        var exportHttpRes = await _client.GetAsync("/api/inventory/export");
+        Assert.Equal(HttpStatusCode.OK, exportHttpRes.StatusCode);
+
+        var exportRes = await exportHttpRes.Content.ReadFromJsonAsync<ApiResponse<DatabaseExport>>();
+        Assert.NotNull(exportRes?.Data);
+        Assert.Single(exportRes.Data.Hardware!);
+        Assert.Single(exportRes.Data.VirtualMachines!);
+        Assert.Single(exportRes.Data.Apps!);
+        Assert.Single(exportRes.Data.StoragePools!);
+        Assert.Single(exportRes.Data.NetworkShares!);
+        Assert.Single(exportRes.Data.Networks!);
+        Assert.Single(exportRes.Data.NetworkMembers!);
+
+        var importRes = await _client.PostAsJsonAsync("/api/inventory/import", exportRes.Data);
+        Assert.Equal(HttpStatusCode.OK, importRes.StatusCode);
+
+        var vmsAfter = await _client.GetFromJsonAsync<ApiResponse<List<VirtualMachineResponse>>>("/api/vms");
+        Assert.Single(vmsAfter!.Data!);
+    }
 }

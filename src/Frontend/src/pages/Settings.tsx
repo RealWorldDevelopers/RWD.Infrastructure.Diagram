@@ -22,7 +22,7 @@ const SettingsPage: React.FC = () => {
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
       
       setMessage({ type: 'success', text: 'Backup database exported successfully.' });
     } catch (err: unknown) {
